@@ -558,6 +558,7 @@
   function installFirmware(path) {
     fwBusy = true;
     setFwControls(true);
+    pauseClockRefresh(true);
     setFwMessage('Checking ' + path + ' and writing it to flash… keep the power on.');
     sdStateBoot().then(function (oldBoot) {
       return fetch('/firmware/install?' + queryString({ path: path }), { method: 'PUT', cache: 'no-store' })
@@ -572,6 +573,7 @@
     }).catch(function (error) {
       fwBusy = false;
       setFwControls(false);
+      pauseClockRefresh(false);
       if (fwInfo) renderFirmware(fwInfo);
       clearConfirm();
       setFwMessage('Not installed: ' + error.message + '. The current firmware is unchanged.', true);
@@ -602,6 +604,15 @@
     return clean;
   }
 
+  function pauseClockRefresh(paused) {
+    if (paused && clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    } else if (!paused && !clockTimer && !document.getElementById('settingsOverlay').hidden) {
+      clockTimer = setInterval(refreshClock, 5000);
+    }
+  }
+
   function uploadFirmware() {
     if (fwBusy) return;
     var input = document.getElementById('fwFile');
@@ -620,33 +631,52 @@
 
     fwBusy = true;
     setFwControls(true);
+    pauseClockRefresh(true);
     clearConfirm();
     var progress = document.getElementById('fwProgress');
     var bar = document.getElementById('fwProgressBar');
-    progress.hidden = false;
     bar.style.width = '0';
-    setFwMessage((replacing ? 'Replacing ' : 'Uploading ') + target + '…');
+    setFwMessage('Checking the board is ready…');
 
+    function done(ok, message) {
+      fwBusy = false;
+      setFwControls(false);
+      pauseClockRefresh(false);
+      progress.hidden = true;
+      setFwMessage(message, !ok);
+      if (ok) input.value = '';
+      loadFirmware();
+    }
+
+    // Ask first: if the board refuses while the browser is still sending the
+    // file, the browser only sees the connection close, not the reason.
+    fetch('/firmware/upload?' + queryString({ name: name, check: '1' }), { method: 'PUT', cache: 'no-store' })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          if (!r.ok) throw new Error(errorText(t, 'HTTP ' + r.status));
+        });
+      })
+      .then(function () { sendFile(); })
+      .catch(function (error) { done(false, 'Upload not started: ' + error.message); });
+
+    function sendFile() {
+    progress.hidden = false;
+    setFwMessage((replacing ? 'Replacing ' : 'Uploading ') + target + '…');
     var xhr = new XMLHttpRequest();
     xhr.open('PUT', '/firmware/upload?' + queryString({ name: name }), true);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = function (e) {
       if (e.lengthComputable) bar.style.width = Math.round(100 * e.loaded / e.total) + '%';
     };
-    function done(ok, message) {
-      fwBusy = false;
-      setFwControls(false);
-      progress.hidden = true;
-      setFwMessage(message, !ok);
-      if (ok) input.value = '';
-      loadFirmware();
-    }
     xhr.onload = function () {
       if (xhr.status >= 200 && xhr.status < 300) done(true, 'Uploaded ' + target + '. Choose Install next to it to update.');
       else done(false, 'Upload failed: ' + errorText(xhr, 'HTTP ' + xhr.status));
     };
-    xhr.onerror = function () { done(false, 'Upload failed: the connection was lost.'); };
+    xhr.onerror = function () {
+      done(false, 'Upload failed: the connection to the board was lost part-way. Check WiFi and try again.');
+    };
     xhr.send(file);
+    }
   }
 
   function deleteFirmware(path) {

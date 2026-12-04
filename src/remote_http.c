@@ -3559,7 +3559,11 @@ static err_t handle_clock_request(http_conn_t *c, const char *target_path, bool 
 //   GET /settings/firmware              running version, policy and the
 //                                       installable .uf2 files (JSON)
 //   PUT /firmware/upload?name=NAME.uf2  body = the file; stored as
-//                                       FIRMWARE/NAME.uf2
+//                                       FIRMWARE/NAME.uf2. With check=1 and
+//                                       no body it only answers whether an
+//                                       upload would be accepted, because a
+//                                       browser still sending a body cannot
+//                                       read an early refusal.
 //   PUT /firmware/install?path=PATH     check, stage and restart into the
 //                                       bootloader to install
 //   PUT /firmware/delete?path=FIRMWARE/NAME.uf2 (or DOWNLOADS/NAME.uf2)
@@ -3677,6 +3681,13 @@ static err_t begin_firmware_upload(http_conn_t *c)
     if (!parse_query_value(c->target, "name", name, sizeof name) || !firmware_upload_name_ok(name)) {
         return send_error(c, 400, "Bad Request",
                           "name must be a .uf2 file name of up to 64 letters, digits, spaces or ._-+()");
+    }
+    char check[4];
+    if (parse_query_value(c->target, "check", check, sizeof check) && strcmp(check, "1") == 0) {
+        if (!storage_mkdir(M65_FIRMWARE_UPLOAD_DIR)) {
+            return send_error(c, 500, "Internal Server Error", storage_last_error());
+        }
+        return send_response(c, 200, "OK", "application/json", "{\"result\":\"ready\"}");
     }
     if (c->content_length == 0) return send_error(c, 411, "Length Required", "Content-Length must be non-zero");
     if (c->content_length > 16u * 1024u * 1024u) return send_error(c, 413, "Payload Too Large", "firmware files are under 16 MB");
