@@ -1077,6 +1077,9 @@ static void cmd_wifi(void)
 {
     uart_status_line("+WIFI: ", remote_http_status());
     uart_status_line("+WIFIDIAG: ", remote_http_wifi_diag());
+    char radio[128];
+    remote_http_radio_status(radio, sizeof radio);
+    uart_cmd_printf("+WIFIRADIO: %s\r\n", radio);
     at_ok();
 }
 

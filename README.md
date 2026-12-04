@@ -180,6 +180,18 @@ PUT /firmware/install?path=PATH       check, stage and restart to install
 PUT /firmware/delete?path=FIRMWARE/NAME.uf2   (or DOWNLOADS/NAME.uf2)
 ```
 
+## WiFi power saving
+
+WiFi power saving is off by default, because the board is mains powered and
+the CYW43 power-save mode makes it miss and delay incoming packets (dropped
+pings, slow pages, the board briefly vanishing from the network). Set
+`wifi_powersave=1` in `mega65-jtag.cfg` to turn it back on. `AT+WIFI?`
+reports the signal strength, channel and power-save setting:
+
+```text
++WIFIRADIO: rssi=-58 signal=good channel=6 powersave=off
+```
+
 ## Command ports
 
 The same line-oriented ASCII protocol is accepted on both:
@@ -242,6 +254,7 @@ AT+JTAGID?                 read JTAG IDCODE, using hijack
 AT+JTAGSTATUS?             read Xilinx BOOTSTS/STAT/BYPASS via CFG_OUT
 AT+HIJACK=1|0              manually assert/release JTAG hijack
 AT+MOUNT                   mount/remount SD card
+AT+HTTPSTAT?               web server state and network memory pools
 AT+CLOCK? / AT+CLOCK=YYYY-MM-DD HH:MM:SS
                            show/set the date and time (local time)
 AT+NTP[=server]            show/set NTP server; saved to AT_SETTINGS.cfg

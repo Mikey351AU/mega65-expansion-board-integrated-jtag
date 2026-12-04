@@ -124,6 +124,7 @@ const char *remote_http_wifi_summary(void) { return "NO HARDWARE"; }
 const char *remote_http_wifi_diag(void) { return "supported=0 board=" M65_PICO_BOARD_NAME; }
 bool remote_http_wifi_probe_now(void) { return false; }
 void remote_http_debug_status(char *out, size_t out_len) { if (out && out_len) snprintf(out, out_len, "http=unsupported"); }
+void remote_http_radio_status(char *out, size_t out_len) { if (out && out_len) snprintf(out, out_len, "wifi=unsupported"); }
 bool remote_http_download_start(const char *url, int slot, char *dest, size_t dest_len, char *err, size_t err_len)
 {
     (void)url;
@@ -6296,6 +6297,14 @@ static const char *wifi_link_name(int status)
     }
 }
 
+// Power saving off unless wifi_powersave=1 in mega65-jtag.cfg. The driver
+// default (CYW43_PERFORMANCE_PM) sleeps between beacons, which shows up as
+// dropped and delayed pings and the board vanishing from the network.
+static void wifi_apply_power_mode(void)
+{
+    cyw43_wifi_pm(&cyw43_state, http_cfg.wifi_powersave ? CYW43_PERFORMANCE_PM : CYW43_NONE_PM);
+}
+
 static void remote_http_finish_wifi_join(void)
 {
     if (!listen_http(http_cfg.http_port)) {
@@ -6308,6 +6317,7 @@ static void remote_http_finish_wifi_join(void)
     char ip_text[24];
     remote_auth_format_ipv4(ip, ip_text, sizeof ip_text);
     snprintf(http_status_buf, sizeof http_status_buf, "wifi=up ip=%s port=%u", ip_text, (unsigned)http_cfg.http_port);
+    wifi_apply_power_mode();   // again after joining: the driver may reset it
     http_is_active = true;
     wifi_assoc_state = WIFI_ASSOC_HTTP_ACTIVE;
     wifi_noip_timer_active = false;
@@ -6510,6 +6520,7 @@ void remote_http_init(void)
     watchdog_enable(M65_WIFI_HW_PROBE_WATCHDOG_MS, false);
 
     cyw43_arch_enable_sta_mode();
+    wifi_apply_power_mode();
     if (!http_cfg.dhcp) configure_static_ip();
 
     watchdog_hw->scratch[1] = WIFI_HW_STAGE_JOIN;
@@ -6653,6 +6664,27 @@ void remote_http_debug_status(char *out, size_t out_len)
 #else
     (void)n;
 #endif
+}
+
+void remote_http_radio_status(char *out, size_t out_len)
+{
+    if (!out || !out_len) return;
+    int32_t rssi = 0;
+    bool have = cyw43_is_ready && http_is_active && cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0;
+    uint8_t ch = 0;
+    if (have) {
+        uint32_t c[3] = { 0, 0, 0 };   // hw, target and scan channel
+        if (cyw43_ioctl(&cyw43_state, CYW43_IOCTL_GET_CHANNEL, sizeof c, (uint8_t *)c, CYW43_ITF_STA) == 0) {
+            ch = (uint8_t)c[0];
+        }
+    }
+    if (have) {
+        const char *q = rssi >= -60 ? "good" : rssi >= -70 ? "fair" : rssi >= -80 ? "weak" : "very-weak";
+        snprintf(out, out_len, "rssi=%ld signal=%s channel=%u powersave=%s",
+                 (long)rssi, q, (unsigned)ch, http_cfg.wifi_powersave ? "on" : "off");
+    } else {
+        snprintf(out, out_len, "rssi=unknown powersave=%s", http_cfg.wifi_powersave ? "on" : "off");
+    }
 }
 
 bool remote_http_wifi_probe_now(void)
