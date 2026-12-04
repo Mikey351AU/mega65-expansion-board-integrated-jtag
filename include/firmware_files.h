@@ -35,6 +35,18 @@ bool firmware_path_normalise(const char *path, bool (*check)(const char *), char
 // The file exists and can be opened.
 bool firmware_file_exists(const char *path);
 
+// Reads the build marker (e.g. "2026-12-04-837-6174d3f1") embedded in a
+// UF2 file's firmware image. Each firmware build contains it exactly once.
+// Results are cached by path and size, so repeat calls are cheap. Returns
+// false if the file cannot be read or holds no marker.
+#define M65_BUILD_MARKER_MAX 32u
+bool firmware_uf2_build(const char *path, char *out, size_t out_len);
+
+// Finds a build marker in a buffer; *end_out is the offset just past it.
+// A match must be followed by a byte that ends it within the buffer.
+// Exposed for tests.
+bool firmware_find_build_marker(const uint8_t *buf, size_t len, char *out, size_t out_len);
+
 typedef bool (*firmware_file_cb_t)(const char *path, uint32_t size,
                                    const storage_timestamp_t *modified, void *ctx);
 

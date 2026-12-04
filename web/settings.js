@@ -63,6 +63,8 @@
     '.fw-list button.fw-delete{color:#ff8a8a}',
     '.fw-list button:disabled{opacity:.45;cursor:default}',
     '.fw-empty{color:#9fb0c3;font-size:13px}',
+    '.fw-build{display:block;margin-top:2px;color:#9fb0c3;font-family:Menlo,Consolas,monospace;font-size:12px}',
+    '.fw-tag{margin-left:6px;padding:1px 6px;border:1px solid #2fa35b;color:#7ee2a2;font-family:Arial,Helvetica,sans-serif;font-size:11px}',
     '.fw-confirm{margin-top:12px;padding:12px;border:1px solid #ffd34d;background:#1c1a10}',
     '.fw-confirm p{margin:0 0 10px;font-size:13px;color:#e8edf3}',
     '.fw-upload{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
@@ -489,8 +491,10 @@
             del.addEventListener('click', function () { deleteFirmware(f.path); });
             actions.appendChild(del);
           }
+          var buildLine = el('span', { className: 'fw-build', text: f.build ? 'build ' + f.build : 'build not found' });
+          if (f.running) buildLine.appendChild(el('span', { className: 'fw-tag', text: 'running now' }));
           table.appendChild(el('tr', null, [
-            el('td', { className: 'fw-name', text: f.path }),
+            el('td', { className: 'fw-name' }, [document.createTextNode(f.path), buildLine]),
             el('td', { className: 'fw-meta', text: sizeText(f.size) + (f.modified_display ? ' · ' + f.modified_display : '') }),
             actions
           ]));
@@ -519,6 +523,8 @@
   function confirmInstall(path) {
     if (fwBusy) return;
     setFwMessage('');
+    var chosen = fwInfo && fwInfo.files.filter(function (f) { return f.path === path; })[0];
+    var note = chosen && chosen.running ? ' This is the build already running, so it would reinstall the same firmware.' : '';
     var box = document.getElementById('fwConfirm');
     box.innerHTML = '';
     var go = el('button', { type: 'button', className: 'settings-primary', text: 'Install and restart' });
@@ -528,7 +534,7 @@
     box.appendChild(el('div', { className: 'fw-confirm' }, [
       el('p', { text: 'Install ' + path + '? The board checks the file, then restarts to install it. ' +
                       'Keep the power on until this page comes back (usually under a minute). ' +
-                      'Any core loading or file transfer in progress will be interrupted.' }),
+                      'Any core loading or file transfer in progress will be interrupted.' + note }),
       el('div', { className: 'settings-actions' }, [go, cancel])
     ]));
     go.focus();

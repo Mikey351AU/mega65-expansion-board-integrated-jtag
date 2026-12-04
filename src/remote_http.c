@@ -438,6 +438,8 @@ static char autofetch_pending_name[48];
 static char autofetch_status_buf[512] = "autofetch=idle";
 static char pending_firmware_version[48];
 static char pending_firmware_build[64];
+// pending_firmware_build was read from the UF2, not a .info file.
+static bool pending_build_from_uf2;
 static char pending_firmware_source[224];
 static bool pending_firmware_seen;
 static char pending_theme_name[48];
@@ -1626,6 +1628,7 @@ static void record_firmware_candidate(const manifest_entry_t *entry)
     if (!entry) return;
     snprintf(pending_firmware_version, sizeof pending_firmware_version, "%s", entry->version);
     snprintf(pending_firmware_build, sizeof pending_firmware_build, "%s", entry->build);
+    pending_build_from_uf2 = false;
     snprintf(pending_firmware_source, sizeof pending_firmware_source, "%s", entry->rel);
     pending_firmware_seen = true;
 
@@ -1720,6 +1723,7 @@ static void clear_pending_firmware_candidate(void)
     pending_firmware_build[0] = 0;
     pending_firmware_source[0] = 0;
     pending_firmware_seen = false;
+    pending_build_from_uf2 = false;
 }
 
 static bool pending_firmware_version_is_current(void)
@@ -1761,6 +1765,16 @@ bool firmware_update_available(void)
                                pending_firmware_build, sizeof pending_firmware_build, "build",
                                pending_firmware_source, sizeof pending_firmware_source);
         pending_firmware_seen = pending_firmware_version[0] || pending_firmware_build[0] || pending_firmware_source[0];
+    }
+    if (!pending_firmware_build[0] || pending_build_from_uf2) {
+        // No .info from a mirror fetch (e.g. the file was copied there by
+        // hand): read the build from the UF2 itself, so a copy of the
+        // running firmware is not offered as an update. Re-read each time
+        // (cached by size) in case the file was replaced.
+        char build[M65_BUILD_MARKER_MAX];
+        pending_build_from_uf2 = firmware_uf2_build(M65_FIRMWARE_PACKAGE_PATH, build, sizeof build);
+        snprintf(pending_firmware_build, sizeof pending_firmware_build, "%s",
+                 pending_build_from_uf2 ? build : "");
     }
     if (pending_firmware_build[0]) return firmware_build_is_newer(pending_firmware_build, M65_BUILD_MARKER);
     if (pending_firmware_version[0]) return !pending_firmware_version_is_current();
@@ -3605,10 +3619,14 @@ static bool fw_list_json_entry(const char *path, uint32_t size,
     }
     j->len += (size_t)snprintf(j->buf + j->len, j->cap - j->len, "%s{\"path\":", j->count ? "," : "");
     j->len = json_put_string(j->buf, j->cap, j->len, path);
+    char build[M65_BUILD_MARKER_MAX];
+    bool have_build = firmware_uf2_build(path, build, sizeof build);
     j->len += (size_t)snprintf(j->buf + j->len, j->cap - j->len,
                                ",\"size\":%lu,\"modified\":\"%s\",\"modified_display\":\"%s\","
-                               "\"deletable\":%s}",
+                               "\"build\":\"%s\",\"running\":%s,\"deletable\":%s}",
                                (unsigned long)size, iso, display,
+                               have_build ? build : "",
+                               (have_build && strcmp(build, M65_BUILD_MARKER) == 0) ? "true" : "false",
                                firmware_delete_path_ok(path) ? "true" : "false");
     j->count++;
     return true;
