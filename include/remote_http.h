@@ -12,6 +12,9 @@ void remote_http_set_verbose(uint8_t level);
 uint8_t remote_http_verbose(void);
 bool remote_http_active(void);
 const char *remote_http_status(void);
+// One line of web-server and network-memory diagnostics for AT+HTTPSTAT?:
+// the connection state, upload progress, queued requests and lwIP pools.
+void remote_http_debug_status(char *out, size_t out_len);
 const char *remote_http_wifi_summary(void);
 const char *remote_http_wifi_diag(void);
 bool remote_http_wifi_probe_now(void);

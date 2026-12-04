@@ -18,6 +18,8 @@
 #include "uart_cmd.h"
 #include "write_gate.h"
 #include "clock.h"
+#include "lwip/stats.h"
+#include "lwip/memp.h"
 #include "settings_js.h"
 #include "firmware_files.h"
 #include "www_assets.h"
@@ -121,6 +123,7 @@ const char *remote_http_status(void) { return "wifi=not-supported"; }
 const char *remote_http_wifi_summary(void) { return "NO HARDWARE"; }
 const char *remote_http_wifi_diag(void) { return "supported=0 board=" M65_PICO_BOARD_NAME; }
 bool remote_http_wifi_probe_now(void) { return false; }
+void remote_http_debug_status(char *out, size_t out_len) { if (out && out_len) snprintf(out, out_len, "http=unsupported"); }
 bool remote_http_download_start(const char *url, int slot, char *dest, size_t dest_len, char *err, size_t err_len)
 {
     (void)url;
@@ -6599,6 +6602,57 @@ const char *remote_http_wifi_diag(void)
              (unsigned long)wifi_recover_seconds(),
              http_status_buf);
     return wifi_diag_buf;
+}
+
+static const char *http_state_name(http_state_t st)
+{
+    switch (st) {
+    case HTTP_RECV_HEADERS: return "headers";
+    case HTTP_RECV_BODY: return "body";
+    case HTTP_SEND_FILE: return "send-file";
+    case HTTP_SEND_BUFFER: return "send-buffer";
+    case HTTP_CLOSING: return "closing";
+    case HTTP_CLOSED: return "closed";
+    default: return "?";
+    }
+}
+
+void remote_http_debug_status(char *out, size_t out_len)
+{
+    if (!out || !out_len) return;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    unsigned parked = 0;
+    uint32_t oldest = 0;
+    for (unsigned i = 0; i < HTTP_PARK_SLOTS; i++) {
+        if (!http_park[i].pcb) continue;
+        parked++;
+        uint32_t age = now - http_park[i].since_ms;
+        if (age > oldest) oldest = age;
+    }
+    char target[48];
+    snprintf(target, sizeof target, "%s", http_conn.in_use ? http_conn.target : "-");
+    for (char *p = target; *p; p++) if (*p == ' ' || *p == '"') *p = '_';
+    int n = snprintf(out, out_len,
+                     "active=%d conn=%s state=%s method=%s target=%s body=%lu/%lu parked=%u oldest_ms=%lu",
+                     http_is_active ? 1 : 0, http_conn.in_use ? "busy" : "free",
+                     http_state_name(http_conn.state), http_conn.in_use ? http_conn.method : "-", target,
+                     (unsigned long)http_conn.body_done, (unsigned long)http_conn.content_length,
+                     parked, (unsigned long)oldest);
+#if LWIP_STATS && MEMP_STATS
+    if (n > 0 && (size_t)n < out_len) {
+        const struct stats_mem *pool = lwip_stats.memp[MEMP_PBUF_POOL];
+        const struct stats_mem *pcb = lwip_stats.memp[MEMP_TCP_PCB];
+        const struct stats_mem *seg = lwip_stats.memp[MEMP_TCP_SEG];
+        snprintf(out + n, out_len - (size_t)n,
+                 " pbuf_pool=%u/%u max=%u err=%u tcp_pcb=%u/%u tcp_seg=%u/%u seg_err=%u heap=%u/%u heap_err=%u",
+                 (unsigned)pool->used, (unsigned)pool->avail, (unsigned)pool->max, (unsigned)pool->err,
+                 (unsigned)pcb->used, (unsigned)pcb->avail,
+                 (unsigned)seg->used, (unsigned)seg->avail, (unsigned)seg->err,
+                 (unsigned)lwip_stats.mem.used, (unsigned)lwip_stats.mem.avail, (unsigned)lwip_stats.mem.err);
+    }
+#else
+    (void)n;
+#endif
 }
 
 bool remote_http_wifi_probe_now(void)

@@ -892,6 +892,7 @@ static void cmd_help(void)
         "+HELP: AT+FWSTATUS?        show fetched firmware update candidate\n"
         "+HELP: AT+FWUPDATE         install fetched verified firmware update\n"
         "+HELP: AT+FWLIST           list .uf2 firmware files on the SD card\n"
+        "+HELP: AT+HTTPSTAT?        web server state and network memory pools\n"
         "+HELP: AT+FWUPDATE=path    install a listed .uf2, e.g. FIRMWARE/new.uf2\n"
         "+HELP: AT+THEMESTATUS?     show fetched WWW theme candidate\n"
         "+HELP: AT+THEMEINSTALL     install fetched WWW theme; needs write grant\n"
@@ -2715,6 +2716,11 @@ static void dispatch_at(char *arg)
         cmd_wifi();
     } else if (ci_equal(cmd, "WIFIPROBE")) {
         cmd_wifi_probe();
+    } else if (ci_equal(cmd, "HTTPSTAT") || ci_equal(cmd, "NETSTAT")) {
+        char st[320];
+        remote_http_debug_status(st, sizeof st);
+        uart_cmd_printf("+HTTPSTAT: %s\r\n", st);
+        at_ok();
     } else if (ci_equal(cmd, "SDCARD") || ci_equal(cmd, "SDSTATUS")) {
         cmd_sdcard();
     } else if (ci_equal(cmd, "SDMODE")) {
