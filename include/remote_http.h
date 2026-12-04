@@ -30,6 +30,10 @@ bool firmware_update_available(void);
 // Checks the staged package and writes it to flash slot 1 with an install
 // record. Does not reboot; on success call remote_http_firmware_reboot().
 bool remote_http_firmware_update(char *err, size_t err_len);
+// As remote_http_firmware_update, for any UF2 file on the SD card (e.g. one
+// the user chose or uploaded in the web settings). Same checks: signature
+// policy, chip, layout, then stage to slot 1. Does not reboot.
+bool remote_http_firmware_install_file(const char *path, char *err, size_t err_len);
 // Restarts into the bootloader (which installs the update) after delay_ms.
 void remote_http_firmware_reboot(uint32_t delay_ms);
 // Random, non-zero, chosen at each power-up or restart (src/main.c). Reported

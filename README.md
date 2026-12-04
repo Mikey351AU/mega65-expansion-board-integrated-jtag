@@ -146,6 +146,38 @@ If autodetection fails:
 make upload-uf2 PICO_MOUNT=/media/$USER/RPI-RP2
 ```
 
+### Updating from the web page or the serial console
+
+Once a factory image is installed, later updates need no USB cable or
+BOOTSEL button. In the web page, open the settings cog, then **FIRMWARE**:
+
+- it shows the running version and the `.uf2` files on the SD card, in the top
+  level, `FIRMWARE/` and `DOWNLOADS/`;
+- **Upload** sends a `.uf2` from your computer into `FIRMWARE/`;
+- **Install** checks the file (complete, built for this chip, laid out for the
+  firmware slot, and signed if `require_signatures=1`), stages it, and
+  restarts into the bootloader, which installs it. The page reloads by itself
+  when the board comes back. A file that fails the checks is refused and the
+  running firmware is left alone; if power is lost during the install, the
+  bootloader finishes it at the next power-up;
+- **Delete** removes files from `FIRMWARE/`.
+
+Install the `-factory.uf2` file from a build. Over USB serial the same is
+available as `AT+FWLIST` and `AT+FWUPDATE=FIRMWARE/name.uf2`.
+
+Unsigned files are accepted only while `require_signatures` is off. A signed
+file must keep the file name it was signed with. Uploading, installing and
+deleting need the write grant when `require_write_grant` is on.
+
+HTTP endpoints (same address rules as the index page):
+
+```text
+GET /settings/firmware                running build, policy and .uf2 files (JSON)
+PUT /firmware/upload?name=NAME.uf2    body = the file; saved as FIRMWARE/NAME.uf2
+PUT /firmware/install?path=PATH       check, stage and restart to install
+PUT /firmware/delete?path=FIRMWARE/NAME.uf2
+```
+
 ## Command ports
 
 The same line-oriented ASCII protocol is accepted on both:
@@ -186,6 +218,8 @@ AT+FETCHSTATUS?            show mirror auto-update/fetch status
 AT+FETCHNOW[=3|6|remote]   fetch mirror manifest now
 AT+FWSTATUS?               show fetched firmware update candidate
 AT+FWUPDATE                install fetched verified firmware update
+AT+FWLIST                  list .uf2 firmware files on the SD card
+AT+FWUPDATE=path           install a listed .uf2, e.g. FIRMWARE/new.uf2
 AT+THEMESTATUS?            show fetched WWW theme candidate
 AT+THEMEINSTALL            install fetched WWW theme; physical WE required
 AT+FETCHINTERVAL[=hours]   show/set auto-update interval; min 3
