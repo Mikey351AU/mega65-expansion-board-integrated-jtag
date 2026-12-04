@@ -63,7 +63,8 @@ bool firmware_delete_path_ok(const char *path)
     if (!path) return false;
     if (path[0] == '/') path++;
     const char *name;
-    return folder_match(path, M65_FIRMWARE_UPLOAD_DIR, &name) && firmware_upload_name_ok(name);
+    return (folder_match(path, M65_FIRMWARE_UPLOAD_DIR, &name) || folder_match(path, "DOWNLOADS", &name)) &&
+           firmware_upload_name_ok(name);
 }
 
 bool firmware_path_normalise(const char *path, bool (*check)(const char *), char *out, size_t out_len)

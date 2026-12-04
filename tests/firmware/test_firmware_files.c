@@ -114,12 +114,15 @@ int main(void)
     CHECK(!firmware_install_path_ok(""));
     CHECK(!firmware_install_path_ok(NULL));
 
-    // Deletes: FIRMWARE/ only.
+    // Deletes: FIRMWARE/ and DOWNLOADS/, not the top level.
     CHECK(firmware_delete_path_ok("FIRMWARE/new.uf2"));
     CHECK(firmware_delete_path_ok("/FIRMWARE/new.uf2"));
+    CHECK(firmware_delete_path_ok("DOWNLOADS/mega65-integrated-jtag-firmware.uf2"));
+    CHECK(firmware_delete_path_ok("downloads/old.uf2"));
     CHECK(!firmware_delete_path_ok("new.uf2"));
-    CHECK(!firmware_delete_path_ok("DOWNLOADS/mega65-integrated-jtag-firmware.uf2"));
     CHECK(!firmware_delete_path_ok("FIRMWARE/core.cor"));
+    CHECK(!firmware_delete_path_ok("DOWNLOADS/download-00.dat"));
+    CHECK(!firmware_delete_path_ok("DOWNLOADS/../x.uf2"));
 
     char out[64];
     CHECK(firmware_path_normalise("/FIRMWARE/a.uf2", firmware_install_path_ok, out, sizeof out) &&

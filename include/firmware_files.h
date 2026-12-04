@@ -4,8 +4,9 @@
 // FIRMWARE, AT+FWLIST, AT+FWUPDATE=path).
 //
 // UF2 files are looked for in the card's top level, FIRMWARE/ (where web
-// uploads go) and DOWNLOADS/ (where the mirror fetch puts firmware). Only
-// files in FIRMWARE/ can be deleted from the web page.
+// uploads go) and DOWNLOADS/ (where the mirror fetch puts firmware). Files
+// in FIRMWARE/ and DOWNLOADS/ can be deleted from the web page; the top
+// level is left to the user.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -25,7 +26,7 @@ bool firmware_upload_name_ok(const char *name);
 // '/' is allowed and ignored.
 bool firmware_install_path_ok(const char *path);
 
-// As firmware_install_path_ok, but only in FIRMWARE/.
+// As firmware_install_path_ok, but only in FIRMWARE/ or DOWNLOADS/.
 bool firmware_delete_path_ok(const char *path);
 
 // Normalises an accepted path (drops a leading '/'). Returns false if the

@@ -160,7 +160,9 @@ BOOTSEL button. In the web page, open the settings cog, then **FIRMWARE**:
   when the board comes back. A file that fails the checks is refused and the
   running firmware is left alone; if power is lost during the install, the
   bootloader finishes it at the next power-up;
-- **Delete** removes files from `FIRMWARE/`.
+- **Delete** removes files from `FIRMWARE/` and `DOWNLOADS/`. Deleting the
+  mirror's `DOWNLOADS/mega65-integrated-jtag-firmware.uf2` also removes its
+  `.info` file. Files in the top level are left alone.
 
 Install the `-factory.uf2` file from a build. Over USB serial the same is
 available as `AT+FWLIST` and `AT+FWUPDATE=FIRMWARE/name.uf2`.
@@ -175,7 +177,7 @@ HTTP endpoints (same address rules as the index page):
 GET /settings/firmware                running build, policy and .uf2 files (JSON)
 PUT /firmware/upload?name=NAME.uf2    body = the file; saved as FIRMWARE/NAME.uf2
 PUT /firmware/install?path=PATH       check, stage and restart to install
-PUT /firmware/delete?path=FIRMWARE/NAME.uf2
+PUT /firmware/delete?path=FIRMWARE/NAME.uf2   (or DOWNLOADS/NAME.uf2)
 ```
 
 ## Command ports

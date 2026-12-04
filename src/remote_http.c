@@ -3562,7 +3562,7 @@ static err_t handle_clock_request(http_conn_t *c, const char *target_path, bool 
 //                                       FIRMWARE/NAME.uf2
 //   PUT /firmware/install?path=PATH     check, stage and restart into the
 //                                       bootloader to install
-//   PUT /firmware/delete?path=FIRMWARE/NAME.uf2
+//   PUT /firmware/delete?path=FIRMWARE/NAME.uf2 (or DOWNLOADS/NAME.uf2)
 //
 // Uploads and installs follow require_signatures: unsigned files are
 // accepted only when signatures are not required, and a signature that is
@@ -3722,9 +3722,14 @@ static err_t send_firmware_delete(http_conn_t *c)
     char arg[160], path[160];
     if (!parse_query_value(c->target, "path", arg, sizeof arg) ||
         !firmware_path_normalise(arg, firmware_delete_path_ok, path, sizeof path)) {
-        return send_error(c, 400, "Bad Request", "only .uf2 files in FIRMWARE/ can be deleted here");
+        return send_error(c, 400, "Bad Request", "only .uf2 files in FIRMWARE/ or DOWNLOADS/ can be deleted here");
     }
     if (!storage_delete(path)) return send_error(c, 500, "Internal Server Error", storage_last_error());
+    if (ci_equal(path, M65_FIRMWARE_PACKAGE_PATH)) {
+        // The mirror's package: drop its .info too, so nothing stale remains.
+        storage_delete(M65_FIRMWARE_INFO_PATH);
+        clear_pending_firmware_candidate();
+    }
     return send_firmware_info(c, "deleted");
 }
 

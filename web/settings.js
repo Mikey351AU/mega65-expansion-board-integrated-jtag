@@ -55,7 +55,7 @@
     '.fw-list{width:100%;border-collapse:collapse;font-size:13px}',
     '.fw-list td{padding:7px 6px;border-top:1px solid #273142;vertical-align:middle}',
     '.fw-list td.fw-name{overflow-wrap:anywhere;color:#f6f8fb}',
-    '.fw-list td.fw-meta{color:#9fb0c3;white-space:nowrap}',
+    '.fw-meta{display:block;margin-top:2px;color:#9fb0c3;font-size:12px}',
     '.fw-list td.fw-actions{text-align:right;white-space:nowrap}',
     '.fw-list button{padding:5px 10px;margin-left:6px;background:#0d1219;border:1px solid #31415a;color:#e8edf3;font:inherit;cursor:pointer}',
     '.fw-list button:hover{border-color:#9fb0c3}',
@@ -64,7 +64,7 @@
     '.fw-list button:disabled{opacity:.45;cursor:default}',
     '.fw-empty{color:#9fb0c3;font-size:13px}',
     '.fw-build{display:block;margin-top:2px;color:#9fb0c3;font-family:Menlo,Consolas,monospace;font-size:12px}',
-    '.fw-tag{margin-left:6px;padding:1px 6px;border:1px solid #2fa35b;color:#7ee2a2;font-family:Arial,Helvetica,sans-serif;font-size:11px}',
+    '.fw-tag{display:inline-block;white-space:nowrap;margin-left:6px;padding:0 6px;border:1px solid #2fa35b;color:#7ee2a2;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:16px;vertical-align:1px}',
     '.fw-confirm{margin-top:12px;padding:12px;border:1px solid #ffd34d;background:#1c1a10}',
     '.fw-confirm p{margin:0 0 10px;font-size:13px;color:#e8edf3}',
     '.fw-upload{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
@@ -73,7 +73,7 @@
     '.fw-upload input[type=file]{flex:1;min-width:180px;color:#9fb0c3;font:inherit;font-size:13px}',
     '.fw-progress{width:100%;height:6px;margin-top:8px;background:#0d1219;border:1px solid #273142}',
     '.fw-progress>div{height:100%;width:0;background:#2fa35b;transition:width .2s}',
-    '@media (max-width:560px){.fw-list td.fw-meta{display:none}}',
+
     '@media (max-width:560px){.settings-body{flex-direction:column}.settings-menu{flex-direction:row}}'
   ].join('\n');
 
@@ -494,8 +494,11 @@
           var buildLine = el('span', { className: 'fw-build', text: f.build ? 'build ' + f.build : 'build not found' });
           if (f.running) buildLine.appendChild(el('span', { className: 'fw-tag', text: 'running now' }));
           table.appendChild(el('tr', null, [
-            el('td', { className: 'fw-name' }, [document.createTextNode(f.path), buildLine]),
-            el('td', { className: 'fw-meta', text: sizeText(f.size) + (f.modified_display ? ' · ' + f.modified_display : '') }),
+            el('td', { className: 'fw-name' }, [
+              document.createTextNode(f.path),
+              buildLine,
+              el('span', { className: 'fw-meta', text: sizeText(f.size) + (f.modified_display ? ' · ' + f.modified_display : '') })
+            ]),
             actions
           ]));
         })(info.files[i]);
